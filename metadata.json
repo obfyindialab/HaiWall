@@ -1,0 +1,6 @@
+{
+  "name": "HaiWall",
+  "description": "Neo-brutalist wallpaper app by Haldarai with instant in-memory wallpaper application for Home, Lock, or Both screens.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

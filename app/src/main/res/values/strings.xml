@@ -1,0 +1,61 @@
+<resources>
+    <string name="app_name">HaiWall</string>
+    <string name="developer_brand">Haldarai</string>
+
+    <!-- Wallpaper bottom sheet -->
+    <string name="sheet_set_wallpaper_title">Set wallpaper</string>
+    <string name="sheet_set_wallpaper_subtitle">Applied directly in memory — nothing saved to storage</string>
+    <string name="sheet_preview_content_description">Selected wallpaper preview</string>
+    <string name="sheet_preview_error">Could not load preview</string>
+    <string name="sheet_target_label">Choose where to apply</string>
+    <string name="target_home">Home screen</string>
+    <string name="target_lock">Lock screen</string>
+    <string name="target_both">Both</string>
+    <string name="action_apply">Apply</string>
+    <string name="action_applying">Applying…</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_done">Done</string>
+    <string name="action_try_again">Try again</string>
+    <string name="action_retry">Retry</string>
+    <string name="action_close">Close</string>
+
+    <!-- Wallpaper apply animated result states -->
+    <string name="wallpaper_applied_title">Wallpaper applied!</string>
+    <string name="wallpaper_applied_subtitle_home">Set on Home screen</string>
+    <string name="wallpaper_applied_subtitle_lock">Set on Lock screen</string>
+    <string name="wallpaper_applied_subtitle_both">Set on Home and Lock screen</string>
+    <string name="wallpaper_applied_icon_cd">Success checkmark</string>
+
+    <string name="wallpaper_failed_title">Couldn\'t apply wallpaper</string>
+    <string name="wallpaper_failed_icon_cd">Error cross</string>
+    <string name="wallpaper_error_no_internet">No internet connection</string>
+    <string name="wallpaper_error_download">Image could not be loaded</string>
+    <string name="wallpaper_error_not_allowed">Wallpaper change is not allowed on this device</string>
+    <string name="wallpaper_error_oom">Not enough memory</string>
+    <string name="wallpaper_error_generic">Something went wrong</string>
+
+    <!-- Snackbars & status messages -->
+    <string name="wallpaper_error_invalid_url">Only secure HTTPS wallpaper links are supported.</string>
+    <string name="back_press_again_to_exit">Press back again to exit HaiWall</string>
+    <string name="external_browser_error">No browser found to open this link.</string>
+
+    <!-- Offline / error state -->
+    <string name="offline_title">No internet connection</string>
+    <string name="offline_subtitle">Check your connection and try again. HaiWall will reload automatically when you\'re back online.</string>
+    <string name="error_page_title">Couldn\'t load HaiWall</string>
+    <string name="error_page_subtitle">Something interrupted the connection. Tap retry or wait for your network to reconnect.</string>
+    <string name="offline_icon_content_description">No internet connection icon</string>
+    <string name="offline_badge_auto_reload">Auto-reload active</string>
+
+    <!-- WebView unavailable / outdated state -->
+    <string name="webview_missing_title">Android WebView required</string>
+    <string name="webview_missing_subtitle">HaiWall needs Android System WebView to display wallpapers. Install or enable it from Google Play to continue.</string>
+    <string name="webview_outdated_title">Update Android WebView</string>
+    <string name="webview_outdated_subtitle">Your installed WebView (%1$s) is too old to run HaiWall safely. Update it from Google Play for the best experience.</string>
+    <string name="webview_update_action">Update WebView</string>
+    <string name="webview_icon_content_description">WebView update required icon</string>
+    <string name="webview_play_store_error">Could not open Google Play Store.</string>
+
+    <!-- Accessibility -->
+    <string name="loading_progress_content_description">Page loading progress</string>
+</resources>

@@ -1,0 +1,30 @@
+# Baseline Profile (HRF) for HaiWall startup and critical wallpaper apply flow
+# Compiled by AGP and installed on-device via androidx.profileinstaller.
+
+HSPLcom/example/HaiWallApplication;-><init>()V
+HSPLcom/example/HaiWallApplication;->onCreate()V
+HSPLcom/example/MainActivity;-><init>()V
+HSPLcom/example/MainActivity;->onCreate(Landroid/os/Bundle;)V
+HSPLcom/example/MainActivity;->onResume()V
+HSPLcom/example/MainActivity;->onPause()V
+HSPLcom/example/MainActivity;->onConfigurationChanged(Landroid/content/res/Configuration;)V
+HSPLcom/example/ui/MainViewModel;-><init>(Lcom/example/data/WallpaperRepository;Lcom/example/network/NetworkMonitor;ZLcom/example/util/WebViewStatus;)V
+HSPLcom/example/ui/MainViewModel;->onPageStarted()V
+HSPLcom/example/ui/MainViewModel;->onPageProgressChanged(I)V
+HSPLcom/example/ui/MainViewModel;->onPageFinished()V
+HSPLcom/example/ui/MainViewModel;->onWallpaperRequested(Ljava/lang/String;)V
+HSPLcom/example/ui/MainViewModel;->applySelectedWallpaper()V
+HSPLcom/example/ui/MainUiState;
+HSPLcom/example/ui/HaiWallScreenKt;->**(**)**
+HSPLcom/example/ui/components/WallpaperBottomSheetKt;->**(**)**
+HSPLcom/example/ui/components/WallpaperResultAnimationsKt;->**(**)**
+HSPLcom/example/ui/components/OfflineErrorScreenKt;->**(**)**
+HSPLcom/example/ui/theme/ThemeKt;->**(**)**
+HSPLcom/example/webview/HaiWallWebViewController;->**(**)**
+HSPLcom/example/webview/HaiWallJsBridge;->applyWallpaper(Ljava/lang/String;)V
+HSPLcom/example/network/NetworkMonitor;->**(**)**
+HSPLcom/example/data/WallpaperRepository;->**(**)**
+HSPLcom/example/data/WallpaperBitmapProcessor;->**(**)**
+HSPLcom/example/util/DeviceCapability;->**(**)**
+HSPLcom/example/util/UrlValidator;->**(**)**
+HSPLcom/example/util/WebViewAvailability;->**(**)**

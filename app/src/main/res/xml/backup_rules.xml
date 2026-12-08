@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <!-- Exclude transient WebView caches; nothing is written to user storage -->
+    <exclude domain="sharedpref" path="WebViewChromiumPrefs.xml" />
+    <exclude domain="database" path="webview.db" />
+    <exclude domain="database" path="webviewCache.db" />
+    <exclude domain="root" path="app_webview/Cache" />
+    <exclude domain="root" path="app_webview/Code Cache" />
+</full-backup-content>

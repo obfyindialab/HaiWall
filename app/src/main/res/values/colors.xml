@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="haiwall_yellow">#FEF08A</color>
+    <color name="haiwall_pink">#FBCFE8</color>
+    <color name="haiwall_blue">#BFDBFE</color>
+    <color name="haiwall_ink">#121212</color>
+    <color name="haiwall_surface_light">#FFFDF7</color>
+    <color name="haiwall_surface_dark">#121212</color>
+</resources>
