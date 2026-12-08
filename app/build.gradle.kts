@@ -13,11 +13,16 @@ android {
   compileSdk { version = release(36) { minorApiLevel = 1 } }
 
   defaultConfig {
+    val ciRunNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.takeIf { it > 0 }
+    val ciTagVersion = System.getenv("GITHUB_REF_NAME")
+      ?.takeIf { it.startsWith("v") && it.length > 1 }
+      ?.removePrefix("v")
+
     applicationId = "com.HaiWall"
     minSdk = 24
     targetSdk = 36
-    versionCode = 1
-    versionName = "1.0"
+    versionCode = ciRunNumber ?: 1
+    versionName = ciTagVersion ?: ciRunNumber?.let { "1.0.$it" } ?: "1.0.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

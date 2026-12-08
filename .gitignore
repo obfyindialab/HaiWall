@@ -1,18 +1,23 @@
-*.iml
+# Gradle & build outputs
+.gradle/
 .gradle
-.kotlin
-/local.properties
-/.idea/caches
-/.idea/libraries
-/.idea/modules.xml
-/.idea/workspace.xml
-/.idea/navEditor.xml
-/.idea/assetWizardSettings.xml
-.DS_Store
+.kotlin/
+build/
 /build
+/app/build
 /captures
 .externalNativeBuild
 .cxx
+
+# IDE files
+*.iml
+.idea/
+.DS_Store
+
+# Local configuration & secrets (never commit!)
 local.properties
 .env
+*.jks
+*.keystore
+my-upload-key.jks
 debug.keystore

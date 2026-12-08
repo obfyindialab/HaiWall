@@ -16,16 +16,15 @@ on:
 permissions:
   contents: read
 
-# Cancel older runs of the same branch/PR so builds don't pile up
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   debug:
-    name: Debug Build, Lint & Unit Tests
+    name: Debug Build, Tests & Lint
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 25
 
     steps:
       - name: Checkout repository
@@ -50,48 +49,52 @@ jobs:
 
       - name: Prepare debug keystore
         run: |
-          if [ -f debug.keystore.base64 ]; then
-            tr -d '[:space:]' < debug.keystore.base64 | base64 -d > debug.keystore
-          elif [ ! -f debug.keystore ]; then
-            keytool -genkeypair -v \
-              -keystore debug.keystore \
-              -alias androiddebugkey \
-              -keyalg RSA \
-              -keysize 2048 \
-              -validity 10000 \
-              -storepass android \
-              -keypass android \
-              -dname "CN=Android Debug,O=Android,C=US"
+          if [ ! -f debug.keystore ]; then
+            if [ -f debug.keystore.base64 ]; then
+              tr -d '[:space:]' < debug.keystore.base64 | base64 -d > debug.keystore
+            else
+              keytool -genkeypair -v \
+                -keystore debug.keystore \
+                -alias androiddebugkey \
+                -keyalg RSA \
+                -keysize 2048 \
+                -validity 10000 \
+                -storepass android \
+                -keypass android \
+                -dname "CN=Android Debug,O=Android,C=US"
+            fi
           fi
 
       - name: Run unit tests
         run: gradle :app:testDebugUnitTest --no-daemon --no-configuration-cache -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=768m" -Dorg.gradle.workers.max=2
 
-      - name: Run lint (does not block the build)
+      - name: Run Android Lint
         continue-on-error: true
         run: gradle :app:lintDebug --no-daemon --no-configuration-cache -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=768m" -Dorg.gradle.workers.max=2
 
       - name: Build Debug APK
         run: gradle :app:assembleDebug --no-daemon --no-configuration-cache -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=768m" -Dorg.gradle.workers.max=2
 
-      - name: Upload test & lint reports
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: haiwall-reports
-          path: |
-            app/build/reports/tests/
-            app/build/reports/lint-results-debug.html
-          if-no-files-found: ignore
-          retention-days: 14
-
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4
         with:
           name: haiwall-debug-apk
           path: app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
           retention-days: 14
+          if-no-files-found: error
+
+      - name: Upload test and lint reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: haiwall-reports
+          path: |
+            app/build/reports/tests/testDebugUnitTest/
+            app/build/test-results/testDebugUnitTest/
+            app/build/reports/lint-results-debug.html
+            app/build/reports/lint-results-debug.xml
+          retention-days: 14
+          if-no-files-found: warn
 
   release:
     name: Release APK & AAB Build
@@ -131,8 +134,7 @@ jobs:
           if [ -n "${RELEASE_KEYSTORE_BASE64}" ]; then
             printf '%s' "${RELEASE_KEYSTORE_BASE64}" | tr -d '[:space:]' | base64 -d > my-upload-key.jks
           else
-            echo "::warning::RELEASE_KEYSTORE_BASE64 is not set. Using a temporary CI keystore. Do NOT publish this build to the Play Store."
-
+            echo "::warning::RELEASE_KEYSTORE_BASE64 is not set. Using a temporary PKCS12 CI keystore — this build MUST NOT be uploaded to the Google Play Store."
             keytool -genkeypair -v \
               -keystore my-upload-key.jks \
               -storetype PKCS12 \
@@ -141,7 +143,7 @@ jobs:
               -keysize 2048 \
               -validity 10000 \
               -storepass "${STORE_PASSWORD}" \
-              -keypass "${STORE_PASSWORD}" \
+              -keypass "${KEY_PASSWORD}" \
               -dname "CN=HaiWall CI, OU=Android, O=Haldarai, L=Unknown, ST=Unknown, C=US"
           fi
 
@@ -153,7 +155,7 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS || 'upload' }}
         run: gradle :app:assembleRelease :app:bundleRelease --no-daemon --no-configuration-cache -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=768m" -Dorg.gradle.workers.max=2
 
-      - name: Remove temporary keystore
+      - name: Delete release keystore
         if: always()
         run: rm -f my-upload-key.jks
 
@@ -162,24 +164,24 @@ jobs:
         with:
           name: haiwall-release-apk
           path: app/build/outputs/apk/release/*.apk
-          if-no-files-found: error
           retention-days: 30
+          if-no-files-found: error
 
       - name: Upload Release AAB
         uses: actions/upload-artifact@v4
         with:
           name: haiwall-release-aab
           path: app/build/outputs/bundle/release/*.aab
-          if-no-files-found: error
           retention-days: 30
+          if-no-files-found: error
 
-      - name: Upload R8 mapping (for crash deobfuscation)
+      - name: Upload R8 mapping file (private artifact only)
         uses: actions/upload-artifact@v4
         with:
           name: haiwall-mapping
           path: app/build/outputs/mapping/release/mapping.txt
-          if-no-files-found: ignore
           retention-days: 30
+          if-no-files-found: error
 
   source-code:
     name: Package Source Code
@@ -192,68 +194,81 @@ jobs:
 
       - name: Archive clean source code
         run: |
-          git archive --format=zip --output=haiwall-source-code.zip HEAD
-          git archive --format=tar.gz --output=haiwall-source-code.tar.gz HEAD
+          git archive --format=zip --output=haiwall-source.zip HEAD
+          git archive --format=tar.gz --output=haiwall-source.tar.gz HEAD
 
       - name: Upload Source Code archive
         uses: actions/upload-artifact@v4
         with:
           name: haiwall-source-code
           path: |
-            haiwall-source-code.zip
-            haiwall-source-code.tar.gz
-          if-no-files-found: error
+            haiwall-source.zip
+            haiwall-source.tar.gz
           retention-days: 30
+          if-no-files-found: error
 
   github-release:
     name: Publish GitHub Release
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-
+    timeout-minutes: 10
     needs: [debug, release, source-code]
-
-    # Publish automatically on branch pushes, tag pushes,
-    # and manual workflow runs. Never publish from pull requests.
     if: github.event_name != 'pull_request'
 
     permissions:
       contents: write
 
     steps:
-      - name: Download build artifacts
+      - name: Download release artifacts
         uses: actions/download-artifact@v4
         with:
           path: artifacts
 
-      - name: Determine Release Tag
-        id: release_tag
+      - name: Determine release tag and channel
+        id: release_meta
         shell: bash
         run: |
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             echo "tag=${GITHUB_REF#refs/tags/}" >> "$GITHUB_OUTPUT"
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
           else
             echo "tag=v1.0.${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Give files clean versioned names
+      - name: Stage versioned files into dist/
         shell: bash
+        env:
+          RELEASE_TAG: ${{ steps.release_meta.outputs.tag }}
         run: |
-          TAG="${{ steps.release_tag.outputs.tag }}"
+          set -euo pipefail
+          rm -rf dist
           mkdir -p dist
-          cp artifacts/haiwall-release-apk/*.apk "dist/HaiWall-${TAG}.apk"
-          cp artifacts/haiwall-release-aab/*.aab "dist/HaiWall-${TAG}.aab"
-          cp artifacts/haiwall-debug-apk/*.apk "dist/HaiWall-${TAG}-debug.apk"
-          cp artifacts/haiwall-source-code/haiwall-source-code.zip "dist/HaiWall-${TAG}-source.zip"
-          cp artifacts/haiwall-source-code/haiwall-source-code.tar.gz "dist/HaiWall-${TAG}-source.tar.gz"
-          ls -la dist
 
-      - name: Create GitHub Release
+          RELEASE_APK=$(find artifacts/haiwall-release-apk -maxdepth 1 -name '*.apk' | head -n 1)
+          RELEASE_AAB=$(find artifacts/haiwall-release-aab -maxdepth 1 -name '*.aab' | head -n 1)
+          DEBUG_APK=$(find artifacts/haiwall-debug-apk -maxdepth 1 -name '*.apk' | head -n 1)
+
+          test -f "${RELEASE_APK}"
+          test -f "${RELEASE_AAB}"
+          test -f "${DEBUG_APK}"
+          test -f artifacts/haiwall-source-code/haiwall-source.zip
+          test -f artifacts/haiwall-source-code/haiwall-source.tar.gz
+
+          cp "${RELEASE_APK}" "dist/HaiWall-${RELEASE_TAG}.apk"
+          cp "${RELEASE_AAB}" "dist/HaiWall-${RELEASE_TAG}.aab"
+          cp "${DEBUG_APK}" "dist/HaiWall-${RELEASE_TAG}-debug.apk"
+          cp artifacts/haiwall-source-code/haiwall-source.zip "dist/HaiWall-${RELEASE_TAG}-source.zip"
+          cp artifacts/haiwall-source-code/haiwall-source.tar.gz "dist/HaiWall-${RELEASE_TAG}-source.tar.gz"
+
+          ls -lh dist/
+
+      - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ steps.release_tag.outputs.tag }}
+          tag_name: ${{ steps.release_meta.outputs.tag }}
           target_commitish: ${{ github.sha }}
-          name: HaiWall ${{ steps.release_tag.outputs.tag }}
+          name: HaiWall ${{ steps.release_meta.outputs.tag }}
+          prerelease: ${{ steps.release_meta.outputs.prerelease == 'true' }}
           generate_release_notes: true
           fail_on_unmatched_files: true
-          files: |
-            dist/*
+          files: dist/*
