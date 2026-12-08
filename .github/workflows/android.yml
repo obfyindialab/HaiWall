@@ -228,30 +228,28 @@ jobs:
             echo "prerelease=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Stage versioned files into dist/
+      - name: Stage release files into dist/
         shell: bash
-        env:
-          RELEASE_TAG: ${{ steps.release_meta.outputs.tag }}
         run: |
           set -euo pipefail
           rm -rf dist
           mkdir -p dist
 
+          DEBUG_APK=$(find artifacts/haiwall-debug-apk -maxdepth 1 -name '*.apk' | head -n 1)
           RELEASE_APK=$(find artifacts/haiwall-release-apk -maxdepth 1 -name '*.apk' | head -n 1)
           RELEASE_AAB=$(find artifacts/haiwall-release-aab -maxdepth 1 -name '*.aab' | head -n 1)
-          DEBUG_APK=$(find artifacts/haiwall-debug-apk -maxdepth 1 -name '*.apk' | head -n 1)
 
+          test -f "${DEBUG_APK}"
           test -f "${RELEASE_APK}"
           test -f "${RELEASE_AAB}"
-          test -f "${DEBUG_APK}"
           test -f artifacts/haiwall-source-code/haiwall-source.zip
           test -f artifacts/haiwall-source-code/haiwall-source.tar.gz
 
-          cp "${RELEASE_APK}" "dist/HaiWall-${RELEASE_TAG}.apk"
-          cp "${RELEASE_AAB}" "dist/HaiWall-${RELEASE_TAG}.aab"
-          cp "${DEBUG_APK}" "dist/HaiWall-${RELEASE_TAG}-debug.apk"
-          cp artifacts/haiwall-source-code/haiwall-source.zip "dist/HaiWall-${RELEASE_TAG}-source.zip"
-          cp artifacts/haiwall-source-code/haiwall-source.tar.gz "dist/HaiWall-${RELEASE_TAG}-source.tar.gz"
+          cp "${DEBUG_APK}" "dist/Debug.apk"
+          cp "${RELEASE_APK}" "dist/App-Release.apk"
+          cp "${RELEASE_AAB}" "dist/App-Release.aab"
+          cp artifacts/haiwall-source-code/haiwall-source.zip "dist/Source.zip"
+          cp artifacts/haiwall-source-code/haiwall-source.tar.gz "dist/HaiWall.tar.gz"
 
           ls -lh dist/
 
@@ -264,4 +262,9 @@ jobs:
           prerelease: ${{ steps.release_meta.outputs.prerelease == 'true' }}
           generate_release_notes: true
           fail_on_unmatched_files: true
-          files: dist/*
+          files: |
+            dist/Debug.apk
+            dist/App-Release.apk
+            dist/App-Release.aab
+            dist/Source.zip
+            dist/HaiWall.tar.gz
