@@ -16,10 +16,16 @@ on:
 permissions:
   contents: read
 
+# Cancel older runs of the same branch/PR so builds don't pile up
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   debug:
-    name: Debug Build & Unit Tests
+    name: Debug Build, Lint & Unit Tests
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
       - name: Checkout repository
@@ -61,8 +67,23 @@ jobs:
       - name: Run unit tests
         run: gradle :app:testDebugUnitTest --no-daemon --no-configuration-cache -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=768m" -Dorg.gradle.workers.max=2
 
+      - name: Run lint (does not block the build)
+        continue-on-error: true
+        run: gradle :app:lintDebug --no-daemon --no-configuration-cache -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=768m" -Dorg.gradle.workers.max=2
+
       - name: Build Debug APK
         run: gradle :app:assembleDebug --no-daemon --no-configuration-cache -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=768m" -Dorg.gradle.workers.max=2
+
+      - name: Upload test & lint reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: haiwall-reports
+          path: |
+            app/build/reports/tests/
+            app/build/reports/lint-results-debug.html
+          if-no-files-found: ignore
+          retention-days: 14
 
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4
@@ -70,10 +91,12 @@ jobs:
           name: haiwall-debug-apk
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+          retention-days: 14
 
   release:
     name: Release APK & AAB Build
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
       - name: Checkout repository
@@ -101,23 +124,24 @@ jobs:
           RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD || 'haiwall-ci-temp-pass' }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD || 'haiwall-ci-temp-pass' }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS || 'upload' }}
         run: |
           rm -f my-upload-key.jks
 
           if [ -n "${RELEASE_KEYSTORE_BASE64}" ]; then
             printf '%s' "${RELEASE_KEYSTORE_BASE64}" | tr -d '[:space:]' | base64 -d > my-upload-key.jks
           else
-            echo "::warning::RELEASE_KEYSTORE_BASE64 is not set. Using a temporary CI keystore."
+            echo "::warning::RELEASE_KEYSTORE_BASE64 is not set. Using a temporary CI keystore. Do NOT publish this build to the Play Store."
 
             keytool -genkeypair -v \
               -keystore my-upload-key.jks \
               -storetype PKCS12 \
-              -alias upload \
+              -alias "${KEY_ALIAS}" \
               -keyalg RSA \
               -keysize 2048 \
               -validity 10000 \
               -storepass "${STORE_PASSWORD}" \
-              -keypass "${KEY_PASSWORD}" \
+              -keypass "${STORE_PASSWORD}" \
               -dname "CN=HaiWall CI, OU=Android, O=Haldarai, L=Unknown, ST=Unknown, C=US"
           fi
 
@@ -126,6 +150,7 @@ jobs:
           KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD || 'haiwall-ci-temp-pass' }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD || 'haiwall-ci-temp-pass' }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS || 'upload' }}
         run: gradle :app:assembleRelease :app:bundleRelease --no-daemon --no-configuration-cache -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=768m" -Dorg.gradle.workers.max=2
 
       - name: Remove temporary keystore
@@ -138,6 +163,7 @@ jobs:
           name: haiwall-release-apk
           path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
+          retention-days: 30
 
       - name: Upload Release AAB
         uses: actions/upload-artifact@v4
@@ -145,10 +171,20 @@ jobs:
           name: haiwall-release-aab
           path: app/build/outputs/bundle/release/*.aab
           if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload R8 mapping (for crash deobfuscation)
+        uses: actions/upload-artifact@v4
+        with:
+          name: haiwall-mapping
+          path: app/build/outputs/mapping/release/mapping.txt
+          if-no-files-found: ignore
+          retention-days: 30
 
   source-code:
     name: Package Source Code
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     steps:
       - name: Checkout repository
@@ -167,10 +203,12 @@ jobs:
             haiwall-source-code.zip
             haiwall-source-code.tar.gz
           if-no-files-found: error
+          retention-days: 30
 
   github-release:
     name: Publish GitHub Release
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     needs: [debug, release, source-code]
 
@@ -197,6 +235,18 @@ jobs:
             echo "tag=v1.0.${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Give files clean versioned names
+        shell: bash
+        run: |
+          TAG="${{ steps.release_tag.outputs.tag }}"
+          mkdir -p dist
+          cp artifacts/haiwall-release-apk/*.apk "dist/HaiWall-${TAG}.apk"
+          cp artifacts/haiwall-release-aab/*.aab "dist/HaiWall-${TAG}.aab"
+          cp artifacts/haiwall-debug-apk/*.apk "dist/HaiWall-${TAG}-debug.apk"
+          cp artifacts/haiwall-source-code/haiwall-source-code.zip "dist/HaiWall-${TAG}-source.zip"
+          cp artifacts/haiwall-source-code/haiwall-source-code.tar.gz "dist/HaiWall-${TAG}-source.tar.gz"
+          ls -la dist
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
@@ -204,9 +254,6 @@ jobs:
           target_commitish: ${{ github.sha }}
           name: HaiWall ${{ steps.release_tag.outputs.tag }}
           generate_release_notes: true
+          fail_on_unmatched_files: true
           files: |
-            artifacts/haiwall-release-apk/*.apk
-            artifacts/haiwall-release-aab/*.aab
-            artifacts/haiwall-debug-apk/*.apk
-            artifacts/haiwall-source-code/haiwall-source-code.zip
-            artifacts/haiwall-source-code/haiwall-source-code.tar.gz
+            dist/*
