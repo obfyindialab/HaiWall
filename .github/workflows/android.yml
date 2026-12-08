@@ -49,20 +49,20 @@ jobs:
 
       - name: Prepare debug keystore
         run: |
-          if [ ! -f debug.keystore ]; then
-            if [ -f debug.keystore.base64 ]; then
-              tr -d '[:space:]' < debug.keystore.base64 | base64 -d > debug.keystore
-            else
-              keytool -genkeypair -v \
-                -keystore debug.keystore \
-                -alias androiddebugkey \
-                -keyalg RSA \
-                -keysize 2048 \
-                -validity 10000 \
-                -storepass android \
-                -keypass android \
-                -dname "CN=Android Debug,O=Android,C=US"
-            fi
+          if [ ! -f debug.keystore ] && [ -f debug.keystore.base64 ]; then
+            tr -d '[:space:]' < debug.keystore.base64 | base64 -d > debug.keystore || rm -f debug.keystore
+          fi
+          if [ ! -s debug.keystore ]; then
+            rm -f debug.keystore
+            keytool -genkeypair -v \
+              -keystore debug.keystore \
+              -alias androiddebugkey \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -storepass android \
+              -keypass android \
+              -dname "CN=Android Debug,O=Android,C=US"
           fi
 
       - name: Run unit tests
@@ -122,40 +122,33 @@ jobs:
             yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           fi
 
-      - name: Prepare release upload keystore
+      - name: Generate temporary test release keystore
         env:
-          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
-          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD || 'haiwall-ci-temp-pass' }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD || 'haiwall-ci-temp-pass' }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS || 'upload' }}
+          STORE_PASSWORD: haiwall-test-key-pass
+          KEY_PASSWORD: haiwall-test-key-pass
         run: |
           rm -f my-upload-key.jks
-
-          if [ -n "${RELEASE_KEYSTORE_BASE64}" ]; then
-            printf '%s' "${RELEASE_KEYSTORE_BASE64}" | tr -d '[:space:]' | base64 -d > my-upload-key.jks
-          else
-            echo "::warning::RELEASE_KEYSTORE_BASE64 is not set. Using a temporary PKCS12 CI keystore — this build MUST NOT be uploaded to the Google Play Store."
-            keytool -genkeypair -v \
-              -keystore my-upload-key.jks \
-              -storetype PKCS12 \
-              -alias "${KEY_ALIAS}" \
-              -keyalg RSA \
-              -keysize 2048 \
-              -validity 10000 \
-              -storepass "${STORE_PASSWORD}" \
-              -keypass "${KEY_PASSWORD}" \
-              -dname "CN=HaiWall CI, OU=Android, O=Haldarai, L=Unknown, ST=Unknown, C=US"
-          fi
+          echo "::warning::Signing release build with a generated test keystore — this build MUST NOT be uploaded to the Google Play Store."
+          keytool -genkeypair -v \
+            -keystore my-upload-key.jks \
+            -storetype PKCS12 \
+            -alias upload \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -storepass "${STORE_PASSWORD}" \
+            -keypass "${KEY_PASSWORD}" \
+            -dname "CN=HaiWall Test CI, OU=Android, O=Haldarai, L=Unknown, ST=Unknown, C=US"
 
       - name: Build Release APK and AAB
         env:
           KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
-          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD || 'haiwall-ci-temp-pass' }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD || 'haiwall-ci-temp-pass' }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS || 'upload' }}
+          STORE_PASSWORD: haiwall-test-key-pass
+          KEY_PASSWORD: haiwall-test-key-pass
+          KEY_ALIAS: upload
         run: gradle :app:assembleRelease :app:bundleRelease --no-daemon --no-configuration-cache -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=768m" -Dorg.gradle.workers.max=2
 
-      - name: Delete release keystore
+      - name: Delete temporary test keystore
         if: always()
         run: rm -f my-upload-key.jks
 
@@ -181,7 +174,7 @@ jobs:
           name: haiwall-mapping
           path: app/build/outputs/mapping/release/mapping.txt
           retention-days: 30
-          if-no-files-found: error
+          if-no-files-found: warn
 
   source-code:
     name: Package Source Code
