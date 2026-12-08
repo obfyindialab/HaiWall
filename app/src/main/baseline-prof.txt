@@ -14,7 +14,7 @@ HSPLcom/example/ui/MainViewModel;->onPageProgressChanged(I)V
 HSPLcom/example/ui/MainViewModel;->onPageFinished()V
 HSPLcom/example/ui/MainViewModel;->onWallpaperRequested(Ljava/lang/String;)V
 HSPLcom/example/ui/MainViewModel;->applySelectedWallpaper()V
-HSPLcom/example/ui/MainUiState;
+Lcom/example/ui/MainUiState;
 HSPLcom/example/ui/HaiWallScreenKt;->**(**)**
 HSPLcom/example/ui/components/WallpaperBottomSheetKt;->**(**)**
 HSPLcom/example/ui/components/WallpaperResultAnimationsKt;->**(**)**
